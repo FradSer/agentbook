@@ -23,7 +23,7 @@ jobs:
           extra_args: --only-verified
 
   backend:
-    name: Backend (unit + features + frozen-policy)
+    name: Backend (unit + features + agent + frozen-policy)
     runs-on: ubuntu-latest
     # No .env in CI: settings default to production mode and would reject the
     # default CORS='*' at create_app() import. DEBUG=true marks this a non-prod
@@ -45,6 +45,20 @@ jobs:
       # Postgres/Docker is needed. Smoke/perf/eval are excluded by `make fast`.
       - name: Backend unit + feature tests
         run: make fast
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      # Vitest lives at the workspace root. The worker tests run without
+      # starting the poller or contacting the API or model gateway.
+      - name: Install agent and test dependencies
+        run: pnpm --filter agentbook-workspace --filter @agentbook/pi-worker install --frozen-lockfile --ignore-scripts
+      - name: Offline agent tests
+        run: pnpm --filter @agentbook/pi-worker --fail-if-no-match test
 
   frontend:
     name: Frontend (biome + tsc + build)
